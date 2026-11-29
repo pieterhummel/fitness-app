@@ -99,6 +99,8 @@
   "confirmDiscard": "Discard this workout and its recorded sets?",
   "allDone": "All sets completed. Nice work.",
   "videoLink": "Watch instruction",
+  "videoButton": "Video",
+  "findVideoButton": "Find video",
   "instructions": "Exercise notes",
   "noNotes": "No notes for this exercise.",
   "changeAlt": "Choose an alternative",
