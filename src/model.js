@@ -7,6 +7,7 @@ export function swapExercise(session,entry,alternative){
 const remaining=entry.sets.filter(s=>!s.done).length;
 if(!remaining)return null;
 const replacement={...copy(entry),id:uid(),exerciseId:alternative.id,name:alternative.name,weightMode:alternative.weightMode,video:alternative.video,exerciseNotes:alternative.notes,alternatives:[...alternative.alternatives],sets:Array.from({length:remaining},()=>({weight:null,reps:null,done:false,skipped:false}))};
+const range=entry.alternativeRepRanges?.[alternative.id];if(range){replacement.repsMin=range[0];replacement.repsMax=range[1];}
 const i=session.entries.indexOf(entry);
 if(entry.sets.some(s=>s.done)){entry.sets=entry.sets.filter(s=>s.done);session.entries.splice(i+1,0,replacement);}else session.entries.splice(i,1,replacement);
 session.currentId=replacement.id;return replacement;
@@ -16,11 +17,12 @@ export function previousSets(history,exerciseId,weightMode){for(const h of [...h
 export function counts(session){const sets=session.entries.flatMap(e=>e.sets);return {done:sets.filter(s=>s.done).length,total:sets.length,open:sets.filter(s=>!s.done&&!s.skipped).length};}
 export function finishSession(session,now=Date.now()){const done=copy(session);done.finishedAt=now;done.restEndsAt=null;done.entries.forEach(e=>e.sets.forEach(s=>{if(!s.done)s.skipped=true;}));return done;}
 export function safeVideo(value){if(!value)return true;try{const u=new URL(value);return u.protocol==='https:'&&['youtube.com','www.youtube.com','m.youtube.com','youtu.be'].includes(u.hostname)&&!u.username&&!u.password;}catch{return false;}}
+const validAltRanges=e=>e.alternativeRepRanges===undefined||(e.alternativeRepRanges&&typeof e.alternativeRepRanges==='object'&&!Array.isArray(e.alternativeRepRanges)&&Object.entries(e.alternativeRepRanges).length<=100&&Object.entries(e.alternativeRepRanges).every(([key,r])=>id(key)&&Array.isArray(r)&&r.length===2&&r.every(x=>Number.isInteger(x)&&x>0&&x<=10000)&&r[1]>=r[0]));
 const modes=['total','each','bodyweight','assisted'], repModes=['range','perSide','perLeg','atLeast','seconds'];
 const str=x=>typeof x==='string'&&x.length<=20000;
 const id=x=>typeof x==='string'&&/^[A-Za-z0-9_-]{1,100}$/.test(x)&&!['__proto__','constructor','prototype'].includes(x);
 const number=x=>typeof x==='number'&&Number.isFinite(x)&&x>=0&&x<=1e15;
-function prescription(e){return number(e.repsMin)&&e.repsMin>0&&number(e.repsMax)&&e.repsMax>=e.repsMin&&number(e.restMin)&&number(e.restMax)&&e.restMax>=e.restMin&&repModes.includes(e.repMode)&&str(e.notes);}
+function prescription(e){return validAltRanges(e)&&number(e.repsMin)&&e.repsMin>0&&number(e.repsMax)&&e.repsMax>=e.repsMin&&number(e.restMin)&&number(e.restMax)&&e.restMax>=e.restMin&&repModes.includes(e.repMode)&&str(e.notes);}
 function validSession(s){return s&&id(s.id)&&str(s.planName)&&str(s.dayName)&&number(s.startedAt)&&(s.finishedAt===null||number(s.finishedAt))&&(s.restEndsAt===null||number(s.restEndsAt))&&str(s.notes)&&Array.isArray(s.entries)&&s.entries.length<=500&&s.entries.every(e=>id(e.id)&&id(e.exerciseId)&&str(e.name)&&str(e.plannedName)&&modes.includes(e.weightMode)&&safeVideo(e.video)&&str(e.exerciseNotes)&&prescription(e)&&Array.isArray(e.alternatives)&&e.alternatives.every(str)&&Array.isArray(e.sets)&&e.sets.length>0&&e.sets.length<=100&&e.sets.every(x=>(x.weight===null||number(x.weight))&&(x.reps===null||number(x.reps))&&typeof x.done==='boolean'&&typeof x.skipped==='boolean'&&(!x.done||(number(x.reps)&&x.reps>0&&(e.weightMode==='bodyweight'||number(x.weight))))));}
 export function validBackup(d){try{
 if(!d||d.version!==1||!Array.isArray(d.exercises)||d.exercises.length>5000||!Array.isArray(d.plans)||d.plans.length>500||!Array.isArray(d.history)||d.history.length>100000)return false;
